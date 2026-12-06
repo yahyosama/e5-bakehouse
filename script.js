@@ -144,50 +144,25 @@ async function playLogoIntro() {
   const easing = "cubic-bezier(.65, 0, .25, 1)";
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-  async function countThrough(selector, characters, interval) {
-    const element = letters.querySelector(selector);
-    element.classList.add("is-visible");
-    for (const character of characters.slice(0, -1)) {
-      const glyph = document.createElement("i");
-      glyph.className = "intro-glyph";
-      glyph.textContent = character;
-      element.replaceChildren(glyph);
-      await glyph.animate(
-        [
-          { transform: "scale(0)" },
-          { transform: "scale(1)", offset: 0.72 },
-          { transform: "scale(1)" },
-        ],
-        { duration: interval, easing: "ease-out" },
-      ).finished;
-    }
-
-    element.textContent = characters.at(-1);
-    element.classList.add("is-art");
-    const transformOrigin = selector === ".intro-letter" ? "29% 50%" : "78% 50%";
-    await element.animate(
-      [{ transform: "scale(0)", transformOrigin }, { transform: "scale(1)", transformOrigin }],
-      { duration: interval, easing: "ease-out" },
-    ).finished;
-  }
-
-  async function revealWord(selector, offset) {
-    const word = letters.querySelector(selector);
-    word.classList.add("is-visible", "is-art");
-    await word.animate(
-      [{ opacity: 0, transform: `translateY(${offset}px)` }, { opacity: 1, transform: "none" }],
-      { duration: 480, easing: "cubic-bezier(.22, 1, .36, 1)" },
-    ).finished;
-  }
+  const pieces = [
+    { selector: ".intro-letter", from: "translateX(-38px)" },
+    { selector: ".intro-number", from: "translateX(38px)" },
+    { selector: ".intro-bake", from: "translateY(-14px)" },
+    { selector: ".intro-house", from: "translateY(14px)" },
+  ];
 
   intro.hidden = false;
   try {
     await logo.decode().catch(() => {});
     await wait(100);
-    await countThrough(".intro-letter", "abcde", 230);
-    await countThrough(".intro-number", "12345", 230);
-    await revealWord(".intro-bake", -14);
-    await revealWord(".intro-house", 14);
+    await Promise.all(pieces.map(({ selector, from }, index) => {
+      const piece = letters.querySelector(selector);
+      piece.classList.add("is-visible", "is-art");
+      return piece.animate(
+        [{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }],
+        { duration: 480, delay: index * 160, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" },
+      ).finished;
+    }));
 
     letters.hidden = true;
     logo.hidden = false;
