@@ -2,41 +2,61 @@ const navigation = document.querySelector("#site-nav");
 const menuToggle = document.querySelector(".menu-toggle");
 const compactLayout = window.matchMedia("(max-width: 900px)");
 const mobileDisclosureMotion = window.matchMedia("(max-width: 900px) and (prefers-reduced-motion: no-preference)");
-let mobileTransition;
+const dropdowns = navigation.querySelectorAll("details");
+const dropdownAnimations = new Map();
 let requestedDropdown;
 
 function cancelMobileTransition() {
-  mobileTransition?.cancel();
-  mobileTransition = undefined;
+  for (const [dropdown, animation] of dropdownAnimations) {
+    animation.cancel();
+    dropdown.removeAttribute("data-closing");
+  }
+  dropdownAnimations.clear();
   requestedDropdown = undefined;
 }
 
 async function animateMobileDropdown(dropdown, open) {
   const panel = dropdown.querySelector(".dropdown-panel");
   const startHeight = dropdown.open ? panel.getBoundingClientRect().height : 0;
-  mobileTransition?.cancel();
-  dropdown.open = true;
 
-  const endHeight = open ? panel.scrollHeight : 0;
+  dropdownAnimations.get(dropdown)?.cancel();
+  dropdown.open = true;
+  dropdown.toggleAttribute("data-closing", !open);
+
+  const fullHeight = panel.getBoundingClientRect().height;
+  const endHeight = open ? fullHeight : 0;
+  const distance = Math.abs(endHeight - startHeight);
+  const duration = Math.max(100, 320 * distance / Math.max(fullHeight, 1));
   const animation = panel.animate(
     [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
-    { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" },
+    { duration, easing: "cubic-bezier(.35, 0, .35, 1)", fill: "both" },
   );
-  mobileTransition = animation;
+  dropdownAnimations.set(dropdown, animation);
 
   await animation.finished.catch(() => {});
-  if (mobileTransition !== animation) return false;
+  if (dropdownAnimations.get(dropdown) !== animation) return;
+
   dropdown.open = open;
+  dropdown.removeAttribute("data-closing");
   animation.cancel();
-  mobileTransition = undefined;
-  return true;
+  dropdownAnimations.delete(dropdown);
 }
 
-async function revealMobileDropdown(next) {
+function revealMobileDropdown(next) {
   requestedDropdown = next;
-  const current = navigation.querySelector("details[open]");
-  if (current && current !== next && !await animateMobileDropdown(current, false)) return;
-  if (next) await animateMobileDropdown(next, true);
+  for (const dropdown of dropdowns) {
+    if (dropdown === next || (dropdown.open && !dropdown.hasAttribute("data-closing"))) {
+      animateMobileDropdown(dropdown, dropdown === next);
+    }
+  }
+}
+
+function syncDropdownGrouping() {
+  closeNavigation();
+  for (const dropdown of dropdowns) {
+    if (mobileDisclosureMotion.matches) dropdown.removeAttribute("name");
+    else dropdown.setAttribute("name", "navigation");
+  }
 }
 
 function setMenuOpen(open) {
@@ -47,7 +67,7 @@ function setMenuOpen(open) {
 
 function closeNavigation() {
   cancelMobileTransition();
-  navigation.querySelector("details[open]")?.removeAttribute("open");
+  for (const dropdown of dropdowns) dropdown.open = false;
   setMenuOpen(false);
 }
 
@@ -66,7 +86,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
 
-  const openDropdown = navigation.querySelector("details[open]");
+  const openDropdown = requestedDropdown || navigation.querySelector("details[open]:not([data-closing])");
   if (openDropdown) {
     if (mobileDisclosureMotion.matches) revealMobileDropdown(null);
     else openDropdown.open = false;
@@ -80,13 +100,14 @@ document.addEventListener("keydown", (event) => {
 compactLayout.addEventListener("change", closeNavigation);
 
 const allowsHover = window.matchMedia("(any-hover: hover)");
-mobileDisclosureMotion.addEventListener("change", cancelMobileTransition);
+mobileDisclosureMotion.addEventListener("change", syncDropdownGrouping);
+syncDropdownGrouping();
 
 function isDesktopMouse(event) {
   return !compactLayout.matches && allowsHover.matches && event.pointerType === "mouse";
 }
 
-for (const dropdown of navigation.querySelectorAll("details")) {
+for (const dropdown of dropdowns) {
   let closeTimeout;
   dropdown.addEventListener("pointerenter", (event) => {
     if (!isDesktopMouse(event)) return;
@@ -106,8 +127,7 @@ for (const dropdown of navigation.querySelectorAll("details")) {
     if (!mobileDisclosureMotion.matches) return;
 
     event.preventDefault();
-    const active = mobileTransition ? requestedDropdown : navigation.querySelector("details[open]");
-    revealMobileDropdown(active === dropdown ? null : dropdown);
+    revealMobileDropdown(requestedDropdown === dropdown ? null : dropdown);
   });
 }
 
