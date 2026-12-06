@@ -9,7 +9,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, summary { font: inherit; color: inherit; }
-a, button, summary, .nav-label, .navigation li, .action-area { cursor: pointer; }
+a, button, summary, .nav-label, .navigation li, .action-area {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
 :focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
 .hero {
@@ -32,7 +35,7 @@ a, button, summary, .nav-label, .navigation li, .action-area { cursor: pointer; 
   flex-shrink: 0;
   padding: 10px 24px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .wordmark { display: block; width: 60px; height: 55px; margin-right: auto; }
@@ -88,7 +91,7 @@ details[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .dropdown-panel li:first-child { margin-top: 12px; }
 .dropdown-panel li:last-child { margin-bottom: 12px; }
 
-.navigation li { padding: 11px 12px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.navigation li { padding: 11px 12px; font-size: 14px; font-weight: 400; line-height: 1.3; }
 .nav-label, .navigation li { border-radius: 6px; }
 .nav-label { box-shadow: 0 0 0 7px transparent; }
 #locations .dropdown-panel { left: auto; right: 0; transform: none; }
@@ -262,6 +265,13 @@ h1 {
   @media (max-width: 900px) {
     .menu-icon::before, .menu-icon::after {
       transition: transform 260ms var(--nav-ease);
+    }
+
+    .navigation details .dropdown-panel,
+    .navigation details[open] .dropdown-panel {
+      animation: none;
+      transition: none;
+      grid-template-rows: minmax(0, 1fr);
     }
 
     .menu-icon span { transition: opacity 150ms ease-out; }

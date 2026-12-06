@@ -1,6 +1,43 @@
 const navigation = document.querySelector("#site-nav");
 const menuToggle = document.querySelector(".menu-toggle");
 const compactLayout = window.matchMedia("(max-width: 900px)");
+const mobileDisclosureMotion = window.matchMedia("(max-width: 900px) and (prefers-reduced-motion: no-preference)");
+let mobileTransition;
+let requestedDropdown;
+
+function cancelMobileTransition() {
+  mobileTransition?.cancel();
+  mobileTransition = undefined;
+  requestedDropdown = undefined;
+}
+
+async function animateMobileDropdown(dropdown, open) {
+  const panel = dropdown.querySelector(".dropdown-panel");
+  const startHeight = dropdown.open ? panel.getBoundingClientRect().height : 0;
+  mobileTransition?.cancel();
+  dropdown.open = true;
+
+  const endHeight = open ? panel.scrollHeight : 0;
+  const animation = panel.animate(
+    [{ height: `${startHeight}px` }, { height: `${endHeight}px` }],
+    { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" },
+  );
+  mobileTransition = animation;
+
+  await animation.finished.catch(() => {});
+  if (mobileTransition !== animation) return false;
+  dropdown.open = open;
+  animation.cancel();
+  mobileTransition = undefined;
+  return true;
+}
+
+async function revealMobileDropdown(next) {
+  requestedDropdown = next;
+  const current = navigation.querySelector("details[open]");
+  if (current && current !== next && !await animateMobileDropdown(current, false)) return;
+  if (next) await animateMobileDropdown(next, true);
+}
 
 function setMenuOpen(open) {
   navigation.classList.toggle("is-open", open);
@@ -9,6 +46,7 @@ function setMenuOpen(open) {
 }
 
 function closeNavigation() {
+  cancelMobileTransition();
   navigation.querySelector("details[open]")?.removeAttribute("open");
   setMenuOpen(false);
 }
@@ -30,7 +68,8 @@ document.addEventListener("keydown", (event) => {
 
   const openDropdown = navigation.querySelector("details[open]");
   if (openDropdown) {
-    openDropdown.open = false;
+    if (mobileDisclosureMotion.matches) revealMobileDropdown(null);
+    else openDropdown.open = false;
     openDropdown.querySelector("summary").focus();
   } else if (navigation.classList.contains("is-open")) {
     closeNavigation();
@@ -41,6 +80,7 @@ document.addEventListener("keydown", (event) => {
 compactLayout.addEventListener("change", closeNavigation);
 
 const allowsHover = window.matchMedia("(any-hover: hover)");
+mobileDisclosureMotion.addEventListener("change", cancelMobileTransition);
 
 function isDesktopMouse(event) {
   return !compactLayout.matches && allowsHover.matches && event.pointerType === "mouse";
@@ -48,7 +88,6 @@ function isDesktopMouse(event) {
 
 for (const dropdown of navigation.querySelectorAll("details")) {
   let closeTimeout;
-
   dropdown.addEventListener("pointerenter", (event) => {
     if (!isDesktopMouse(event)) return;
     clearTimeout(closeTimeout);
@@ -64,6 +103,11 @@ for (const dropdown of navigation.querySelectorAll("details")) {
 
   dropdown.querySelector("summary").addEventListener("click", (event) => {
     if (isDesktopMouse(event)) event.preventDefault();
+    if (!mobileDisclosureMotion.matches) return;
+
+    event.preventDefault();
+    const active = mobileTransition ? requestedDropdown : navigation.querySelector("details[open]");
+    revealMobileDropdown(active === dropdown ? null : dropdown);
   });
 }
 
